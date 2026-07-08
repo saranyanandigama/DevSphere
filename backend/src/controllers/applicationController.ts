@@ -61,7 +61,7 @@ export const createApplication = async (req: AuthenticatedRequest, res: Response
 
       // Check if the user is a member of the team
       const isMember = team.members.some(
-        (m) => m.user.toString() === req.user?._id.toString()
+        (mId) => mId.toString() === req.user?._id.toString()
       );
       if (!isMember) {
         res.status(403).json({ message: 'Access denied: You are not a member of this team' });

@@ -1,10 +1,5 @@
 import mongoose, { Schema, Document } from 'mongoose';
 
-export interface ITeamMember {
-  user: mongoose.Types.ObjectId;
-  role: 'leader' | 'member';
-}
-
 export interface IPortfolioProject {
   title: string;
   description: string;
@@ -14,13 +9,14 @@ export interface IPortfolioProject {
 export interface ITeam extends Document {
   name: string;
   description?: string;
-  creator: mongoose.Types.ObjectId;
-  members: ITeamMember[];
-  skills: string[];
+  leader: mongoose.Types.ObjectId;
+  members: mongoose.Types.ObjectId[];
+  primarySkills: string[];
   portfolioProjects: IPortfolioProject[];
   rating: number;
   successRate: number;
-  status: 'active' | 'inactive' | 'disbanded';
+  visibility: 'public' | 'private';
+  status: 'active' | 'inactive';
   createdAt: Date;
   updatedAt: Date;
 }
@@ -29,14 +25,9 @@ const TeamSchema = new Schema<ITeam>(
   {
     name: { type: String, required: true, unique: true, trim: true },
     description: { type: String, default: '' },
-    creator: { type: Schema.Types.ObjectId, ref: 'User', required: true },
-    members: [
-      {
-        user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
-        role: { type: String, enum: ['leader', 'member'], default: 'member' }
-      }
-    ],
-    skills: [{ type: String }],
+    leader: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    members: [{ type: Schema.Types.ObjectId, ref: 'User' }],
+    primarySkills: [{ type: String }],
     portfolioProjects: [
       {
         title: { type: String, required: true },
@@ -46,9 +37,14 @@ const TeamSchema = new Schema<ITeam>(
     ],
     rating: { type: Number, default: 5.0 },
     successRate: { type: Number, default: 100 },
+    visibility: {
+      type: String,
+      enum: ['public', 'private'],
+      default: 'public'
+    },
     status: {
       type: String,
-      enum: ['active', 'inactive', 'disbanded'],
+      enum: ['active', 'inactive'],
       default: 'active'
     }
   },

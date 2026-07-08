@@ -383,7 +383,7 @@ const ProjectDetailsPage: React.FC = () => {
                     <Users className="h-5 w-5" />
                   </div>
                   <div>
-                    <p className="text-[10px] uppercase font-bold text-slate-500">Squad Size Needed</p>
+                    <p className="text-[10px] uppercase font-bold text-slate-500">Team Size Needed</p>
                     <p className="text-sm font-bold text-slate-200">
                       {currentProject.teamSizeRequired} Developer{currentProject.teamSizeRequired > 1 ? 's' : ''}
                     </p>

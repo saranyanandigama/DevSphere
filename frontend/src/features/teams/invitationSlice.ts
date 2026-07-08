@@ -7,7 +7,7 @@ export interface IInvitation {
     _id: string;
     name: string;
     description?: string;
-    skills?: string[];
+    primarySkills?: string[];
   };
   inviter: {
     _id: string;

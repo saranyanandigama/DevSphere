@@ -2,8 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 import { AppDispatch, RootState } from '../store';
-import { fetchMyTeam, disbandTeam } from '../features/teams/teamSlice';
+import { fetchMyTeam, disbandTeam, leaveTeam } from '../features/teams/teamSlice';
 import { fetchSentInvitations, sendTeamInvite, cancelTeamInvite } from '../features/teams/invitationSlice';
+import TeamMemberList from '../components/TeamMemberList';
 import {
   Users,
   UserPlus,
@@ -16,14 +17,16 @@ import {
   Zap,
   ArrowLeft,
   RefreshCw,
-  XCircle
+  XCircle,
+  LogOut,
+  Briefcase
 } from 'lucide-react';
 
 const TeamDashboard: React.FC = () => {
   const dispatch = useDispatch<AppDispatch>();
   const navigate = useNavigate();
 
-  const { myTeam, isLoading: isTeamLoading } = useSelector(
+  const { myTeam, isLoading: isTeamLoading, error: teamError } = useSelector(
     (state: RootState) => state.teams
   );
   const { sentInvitations, isLoading: isInviteLoading, error: inviteError } = useSelector(
@@ -40,7 +43,7 @@ const TeamDashboard: React.FC = () => {
   }, [dispatch]);
 
   useEffect(() => {
-    if (myTeam && user && myTeam.creator?._id === user._id) {
+    if (myTeam && user && myTeam.leader?._id === user._id) {
       dispatch(fetchSentInvitations());
     }
   }, [dispatch, myTeam, user]);
@@ -90,6 +93,19 @@ const TeamDashboard: React.FC = () => {
     }
   };
 
+  const handleLeave = async () => {
+    if (!myTeam) return;
+    if (window.confirm('Are you sure you want to leave this team?')) {
+      setActionError(null);
+      const resultAction = await dispatch(leaveTeam());
+      if (leaveTeam.fulfilled.match(resultAction)) {
+        navigate('/developer-dashboard');
+      } else {
+        setActionError(resultAction.payload as string || 'Failed to leave team');
+      }
+    }
+  };
+
   const getInviteStatusBadge = (status: string) => {
     switch (status) {
       case 'accepted':
@@ -124,7 +140,7 @@ const TeamDashboard: React.FC = () => {
       <div className="flex h-screen items-center justify-center bg-dark-950 text-slate-100">
         <div className="flex flex-col items-center gap-4">
           <RefreshCw className="h-10 w-10 animate-spin text-primary-500" />
-          <p className="text-sm text-slate-400">Loading squad dashboard...</p>
+          <p className="text-sm text-slate-400">Loading team dashboard...</p>
         </div>
       </div>
     );
@@ -141,7 +157,7 @@ const TeamDashboard: React.FC = () => {
           <div className="space-y-2">
             <h3 className="text-2xl font-extrabold tracking-tight">No Team Active</h3>
             <p className="text-sm text-slate-400 leading-relaxed">
-              DevSphere enables developers to auto-assemble into high-velocity squads. You are currently working as an isolated freelancer.
+              DevSphere enables developers to auto-assemble into high-velocity teams. You are currently working as an isolated freelancer.
             </p>
           </div>
 
@@ -170,7 +186,8 @@ const TeamDashboard: React.FC = () => {
     );
   }
 
-  const isLeader = user?._id === myTeam.creator?._id;
+  const isLeader = user?._id === myTeam.leader?._id;
+  const pendingReceivedInvitesCount = sentInvitations.filter(inv => inv.status === 'pending').length;
 
   return (
     <div className="min-h-screen bg-dark-950 text-slate-100 p-6 sm:p-10">
@@ -186,28 +203,38 @@ const TeamDashboard: React.FC = () => {
               <span className="text-slate-300">Team Dashboard</span>
             </div>
             <h1 className="text-3xl font-extrabold tracking-tight">
-              Squad: <span className="text-gradient">{myTeam.name}</span>
+              Team: <span className="text-gradient">{myTeam.name}</span>
             </h1>
             <p className="text-sm text-slate-400 mt-1">
               Manage members, invite developers, and review collaborative contract details.
             </p>
           </div>
 
-          {isLeader && (
-            <button
-              onClick={handleDisband}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/25 bg-red-500/10 hover:bg-red-500/20 px-4 py-2.5 text-xs font-bold text-red-400 transition self-start sm:self-center"
-            >
-              <Trash2 className="h-4 w-4" /> Disband Squad
-            </button>
-          )}
+          <div className="flex gap-3">
+            {!isLeader && (
+              <button
+                onClick={handleLeave}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/25 bg-red-500/10 hover:bg-red-500/20 px-4 py-2.5 text-xs font-bold text-red-400 transition self-start sm:self-center"
+              >
+                <LogOut className="h-4 w-4" /> Leave Team
+              </button>
+            )}
+            {isLeader && (
+              <button
+                onClick={handleDisband}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/25 bg-red-500/10 hover:bg-red-500/20 px-4 py-2.5 text-xs font-bold text-red-400 transition self-start sm:self-center"
+              >
+                <Trash2 className="h-4 w-4" /> Disband Team
+              </button>
+            )}
+          </div>
         </header>
 
         {/* Feedback alerts */}
-        {(actionError || inviteError) && (
+        {(actionError || inviteError || teamError) && (
           <div className="flex items-center gap-2 rounded-xl bg-red-500/10 border border-red-500/20 p-4 text-xs font-medium text-red-400">
             <AlertCircle className="h-4 w-4" />
-            <span>{actionError || inviteError}</span>
+            <span>{actionError || inviteError || teamError}</span>
           </div>
         )}
 
@@ -228,9 +255,9 @@ const TeamDashboard: React.FC = () => {
               <p className="text-sm text-slate-400 leading-relaxed whitespace-pre-line">
                 {myTeam.description || 'No description added yet. Add one in settings.'}
               </p>
-              {myTeam.skills.length > 0 && (
+              {myTeam.primarySkills && myTeam.primarySkills.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 pt-2 border-t border-dark-700/40 mt-4">
-                  {myTeam.skills.map((skill) => (
+                  {myTeam.primarySkills.map((skill) => (
                     <span
                       key={skill}
                       className="inline-flex items-center gap-1 rounded-md bg-primary-500/10 px-2 py-0.5 text-xs font-medium text-primary-400 border border-primary-500/15"
@@ -245,47 +272,30 @@ const TeamDashboard: React.FC = () => {
             {/* Member List */}
             <div className="glass-card p-6 md:p-8 space-y-6">
               <h3 className="text-lg font-bold text-slate-200 border-b border-dark-700/60 pb-2">
-                Squad Roster ({myTeam.members.length})
+                Team Roster ({myTeam.members?.length || 0})
               </h3>
-              <div className="space-y-4">
-                {myTeam.members.map((member) => (
-                  <div
-                    key={member.user._id}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl border border-dark-700/50 bg-dark-900/20"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-500/10 text-primary-400 border border-primary-500/15">
-                        <Users className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <h4 className="font-bold text-slate-200">{member.user.name}</h4>
-                        <p className="text-xs text-slate-400">{member.user.email}</p>
-                      </div>
-                    </div>
+              <TeamMemberList
+                members={myTeam.members || []}
+                leaderId={myTeam.leader?._id}
+                teamId={myTeam._id}
+                isLeader={isLeader}
+              />
+            </div>
 
-                    <div className="flex items-center gap-3 justify-between sm:justify-end">
-                      <span className="text-[10px] text-slate-400 font-medium">
-                        Collab Score: <span className="text-primary-400 font-bold">{member.user.developerProfile?.collaborationScore || 100}/100</span>
-                      </span>
-                      <span
-                        className={`rounded-md px-2.5 py-0.5 text-xs font-bold uppercase ${
-                          member.role === 'leader'
-                            ? 'bg-primary-500/10 text-primary-400 border border-primary-500/25'
-                            : 'bg-dark-700 text-slate-400'
-                        }`}
-                      >
-                        {member.role}
-                      </span>
-                    </div>
-                  </div>
-                ))}
+            {/* Active Projects (Placeholder Section as required by Dashboard Display) */}
+            <div className="glass-card p-6 md:p-8 space-y-4">
+              <h3 className="text-lg font-bold text-slate-200 border-b border-dark-700/60 pb-2">Active Projects</h3>
+              <div className="flex flex-col items-center justify-center py-6 text-center text-slate-400 text-sm space-y-2">
+                <Briefcase className="h-8 w-8 text-slate-500" />
+                <p>No active project contracts currently in progress.</p>
+                <p className="text-xs text-slate-500">Visit the project list to bid on available development opportunities.</p>
               </div>
             </div>
           </div>
 
           {/* Right Column: Invites & Actions */}
           <div className="lg:col-span-1 space-y-6">
-            {/* Squad Stats */}
+            {/* Team Stats */}
             <div className="glass-card p-6 space-y-4">
               <h3 className="font-bold text-slate-200 border-b border-dark-700/60 pb-3">Telemetry Scores</h3>
               <div className="grid grid-cols-2 gap-4">
@@ -294,7 +304,7 @@ const TeamDashboard: React.FC = () => {
                     <Star className="h-4 w-4 fill-yellow-400" />
                     <span className="text-sm font-extrabold text-slate-200">{myTeam.rating.toFixed(1)}</span>
                   </div>
-                  <p className="text-[9px] uppercase font-bold text-slate-500">Squad Rating</p>
+                  <p className="text-[9px] uppercase font-bold text-slate-500">Team Rating</p>
                 </div>
                 <div className="bg-dark-900/60 rounded-xl p-4 border border-dark-700/40 text-center">
                   <div className="flex items-center justify-center gap-1 text-accent-400 mb-1">
@@ -304,9 +314,19 @@ const TeamDashboard: React.FC = () => {
                   <p className="text-[9px] uppercase font-bold text-slate-500">Success Rate</p>
                 </div>
               </div>
-              <div className="flex items-center justify-between text-xs pt-2 border-t border-dark-700/50">
-                <span className="text-slate-500 font-bold uppercase">Status</span>
-                <span className="text-accent-400 font-bold uppercase tracking-wider">{myTeam.status}</span>
+              <div className="flex flex-col gap-2 pt-2 border-t border-dark-700/50 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500 font-bold uppercase">Visibility</span>
+                  <span className="text-slate-300 capitalize">{myTeam.visibility}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500 font-bold uppercase">Status</span>
+                  <span className="text-accent-400 font-bold uppercase tracking-wider">{myTeam.status}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500 font-bold uppercase">Pending Invites</span>
+                  <span className="text-slate-300">{pendingReceivedInvitesCount}</span>
+                </div>
               </div>
             </div>
 
@@ -353,11 +373,11 @@ const TeamDashboard: React.FC = () => {
                 <div className="space-y-3 max-h-60 overflow-y-auto">
                   {sentInvitations.map((inv) => (
                     <div key={inv._id} className="flex items-center justify-between gap-3 text-xs p-2 rounded-lg bg-dark-900/30 border border-dark-800">
-                      <div>
-                        <p className="font-semibold text-slate-200 truncate max-w-[120px]">{inv.invitee?.name}</p>
-                        <p className="text-[9px] text-slate-500 truncate max-w-[120px]">{inv.invitee?.email}</p>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold text-slate-200 truncate">{inv.invitee?.name}</p>
+                        <p className="text-[9px] text-slate-500 truncate">{inv.invitee?.email}</p>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 shrink-0">
                         {getInviteStatusBadge(inv.status)}
                         {inv.status === 'pending' && (
                           <button

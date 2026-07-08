@@ -16,13 +16,8 @@ export const sendInvitation = async (req: AuthenticatedRequest, res: Response): 
       return;
     }
 
-    if (!inviteeEmail || !inviteeEmail.trim()) {
-      res.status(400).json({ message: 'Please provide the developer\'s email' });
-      return;
-    }
-
     // Verify logged in user is a team leader
-    const team = await Team.findOne({ creator: req.user._id });
+    const team = await Team.findOne({ leader: req.user._id, status: 'active' });
     if (!team) {
       res.status(403).json({ message: 'Access denied: Only team leaders can invite members' });
       return;
@@ -42,14 +37,14 @@ export const sendInvitation = async (req: AuthenticatedRequest, res: Response): 
     }
 
     // Check if invitee already belongs to any team
-    const inviteeInTeam = await Team.findOne({ 'members.user': invitee._id });
+    const inviteeInTeam = await Team.findOne({ members: invitee._id, status: 'active' });
     if (inviteeInTeam) {
       res.status(400).json({ message: 'This developer already belongs to a team' });
       return;
     }
 
     // Check if invitee is already in the team's member list (redundancy check)
-    const alreadyMember = team.members.some(m => m.user.toString() === invitee._id.toString());
+    const alreadyMember = team.members.some(mId => mId.toString() === invitee._id.toString());
     if (alreadyMember) {
       res.status(400).json({ message: 'This developer is already a member of your team' });
       return;
@@ -98,7 +93,7 @@ export const getReceivedInvitations = async (req: AuthenticatedRequest, res: Res
       invitee: req.user._id,
       status: 'pending'
     }).populate([
-      { path: 'team', select: 'name description skills' },
+      { path: 'team', select: 'name description primarySkills' },
       { path: 'inviter', select: 'name email' }
     ]).sort({ createdAt: -1 });
 
@@ -156,8 +151,8 @@ export const acceptInvitation = async (req: AuthenticatedRequest, res: Response)
       return;
     }
 
-    // Verify invitee is not already in any team
-    const inTeam = await Team.findOne({ 'members.user': req.user._id });
+    // Verify invitee is not already in any active team
+    const inTeam = await Team.findOne({ members: req.user._id, status: 'active' });
     if (inTeam) {
       res.status(400).json({ message: 'You already belong to a team. Leave your current team first.' });
       return;
@@ -172,7 +167,7 @@ export const acceptInvitation = async (req: AuthenticatedRequest, res: Response)
     }
 
     // Add user to the team members list
-    team.members.push({ user: req.user._id, role: 'member' });
+    team.members.push(req.user._id);
     await team.save();
 
     // Accept invitation

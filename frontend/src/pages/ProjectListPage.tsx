@@ -37,7 +37,7 @@ const ProjectListPage: React.FC = () => {
               Explore <span className="text-gradient">Projects</span>
             </h1>
             <p className="text-sm text-slate-400 mt-1">
-              Find open contracts and apply individually or assembly-assembled as a squad.
+              Find open contracts and apply individually or as a team.
             </p>
           </div>
 

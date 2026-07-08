@@ -1,17 +1,14 @@
 import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
 import api from '../../services/api';
 
-export interface ITeamMember {
-  user: {
-    _id: string;
-    name: string;
-    email: string;
-    developerProfile?: {
-      skills: string[];
-      collaborationScore: number;
-    };
+export interface IUser {
+  _id: string;
+  name: string;
+  email: string;
+  developerProfile?: {
+    skills: string[];
+    collaborationScore: number;
   };
-  role: 'leader' | 'member';
 }
 
 export interface IPortfolioProject {
@@ -24,17 +21,18 @@ export interface ITeam {
   _id: string;
   name: string;
   description?: string;
-  creator: {
+  leader: {
     _id: string;
     name: string;
     email: string;
   };
-  members: ITeamMember[];
-  skills: string[];
+  members: IUser[];
+  primarySkills: string[];
   portfolioProjects: IPortfolioProject[];
   rating: number;
   successRate: number;
-  status: 'active' | 'inactive' | 'disbanded';
+  visibility: 'public' | 'private';
+  status: 'active' | 'inactive';
   createdAt: string;
 }
 
@@ -81,7 +79,7 @@ export const fetchTeamById = createAsyncThunk(
 
 export const createNewTeam = createAsyncThunk(
   'teams/create',
-  async (teamData: { name: string; description?: string; skills?: string[] }, thunkAPI) => {
+  async (teamData: { name: string; description?: string; primarySkills?: string[]; visibility?: 'public' | 'private' }, thunkAPI) => {
     try {
       const response = await api.post('/teams', teamData);
       return response.data;
@@ -113,6 +111,45 @@ export const disbandTeam = createAsyncThunk(
       return id;
     } catch (error: any) {
       const message = error.response?.data?.message || 'Failed to disband team';
+      return thunkAPI.rejectWithValue(message);
+    }
+  }
+);
+
+export const leaveTeam = createAsyncThunk(
+  'teams/leave',
+  async (_, thunkAPI) => {
+    try {
+      const response = await api.post('/teams/my-team/leave');
+      return response.data;
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Failed to leave team';
+      return thunkAPI.rejectWithValue(message);
+    }
+  }
+);
+
+export const removeMember = createAsyncThunk(
+  'teams/removeMember',
+  async ({ teamId, userId }: { teamId: string; userId: string }, thunkAPI) => {
+    try {
+      const response = await api.post(`/teams/${teamId}/members/remove`, { userId });
+      return response.data.team; // returns updated team from response
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Failed to remove member';
+      return thunkAPI.rejectWithValue(message);
+    }
+  }
+);
+
+export const transferLeadership = createAsyncThunk(
+  'teams/transferLeadership',
+  async ({ teamId, newLeaderId }: { teamId: string; newLeaderId: string }, thunkAPI) => {
+    try {
+      const response = await api.post(`/teams/${teamId}/transfer-leadership`, { newLeaderId });
+      return response.data.team; // returns updated team from response
+    } catch (error: any) {
+      const message = error.response?.data?.message || 'Failed to transfer leadership';
       return thunkAPI.rejectWithValue(message);
     }
   }
@@ -200,6 +237,51 @@ const teamSlice = createSlice({
         state.myTeam = null;
       })
       .addCase(disbandTeam.rejected, (state, action) => {
+        state.isLoading = false;
+        state.error = action.payload as string;
+      })
+      // Leave Team
+      .addCase(leaveTeam.pending, (state) => {
+        state.isLoading = true;
+        state.error = null;
+      })
+      .addCase(leaveTeam.fulfilled, (state) => {
+        state.isLoading = false;
+        state.myTeam = null;
+      })
+      .addCase(leaveTeam.rejected, (state, action) => {
+        state.isLoading = false;
+        state.error = action.payload as string;
+      })
+      // Remove Member
+      .addCase(removeMember.pending, (state) => {
+        state.isLoading = true;
+        state.error = null;
+      })
+      .addCase(removeMember.fulfilled, (state, action: PayloadAction<ITeam>) => {
+        state.isLoading = false;
+        state.myTeam = action.payload;
+        if (state.activeTeamProfile?._id === action.payload._id) {
+          state.activeTeamProfile = action.payload;
+        }
+      })
+      .addCase(removeMember.rejected, (state, action) => {
+        state.isLoading = false;
+        state.error = action.payload as string;
+      })
+      // Transfer Leadership
+      .addCase(transferLeadership.pending, (state) => {
+        state.isLoading = true;
+        state.error = null;
+      })
+      .addCase(transferLeadership.fulfilled, (state, action: PayloadAction<ITeam>) => {
+        state.isLoading = false;
+        state.myTeam = action.payload;
+        if (state.activeTeamProfile?._id === action.payload._id) {
+          state.activeTeamProfile = action.payload;
+        }
+      })
+      .addCase(transferLeadership.rejected, (state, action) => {
         state.isLoading = false;
         state.error = action.payload as string;
       });

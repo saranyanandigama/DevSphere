@@ -3,7 +3,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate, Link } from 'react-router-dom';
 import { AppDispatch, RootState } from '../store';
 import { createNewTeam, fetchMyTeam } from '../features/teams/teamSlice';
-import { Users, Tag, ArrowLeft, AlertCircle } from 'lucide-react';
+import { Users, Tag, ArrowLeft, AlertCircle, Eye, EyeOff } from 'lucide-react';
 
 const CreateTeamPage: React.FC = () => {
   const dispatch = useDispatch<AppDispatch>();
@@ -13,6 +13,7 @@ const CreateTeamPage: React.FC = () => {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [skillsInput, setSkillsInput] = useState('');
+  const [visibility, setVisibility] = useState<'public' | 'private'>('public');
   const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -21,7 +22,6 @@ const CreateTeamPage: React.FC = () => {
 
   useEffect(() => {
     if (myTeam) {
-      // Redirect to team dashboard if already in a team
       navigate('/team-dashboard');
     }
   }, [myTeam, navigate]);
@@ -35,7 +35,7 @@ const CreateTeamPage: React.FC = () => {
       return;
     }
 
-    const skills = skillsInput
+    const primarySkills = skillsInput
       .split(',')
       .map((s) => s.trim())
       .filter((s) => s.length > 0);
@@ -43,7 +43,8 @@ const CreateTeamPage: React.FC = () => {
     const teamData = {
       name: name.trim(),
       description: description.trim(),
-      skills
+      primarySkills,
+      visibility
     };
 
     const resultAction = await dispatch(createNewTeam(teamData));
@@ -67,7 +68,7 @@ const CreateTeamPage: React.FC = () => {
           </Link>
           <div>
             <h1 className="text-3xl font-extrabold tracking-tight">
-              Create a <span className="text-gradient">Squad</span>
+              Create a <span className="text-gradient">Team</span>
             </h1>
             <p className="text-sm text-slate-400">Auto-assemble a team, establish telemetry scores, and bid on high-budget contracts.</p>
           </div>
@@ -108,12 +109,12 @@ const CreateTeamPage: React.FC = () => {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               rows={4}
-              placeholder="Outline what kind of systems, features, or stacks your squad focuses on..."
+              placeholder="Outline what kind of systems, features, or stacks your team focuses on..."
               className="block w-full rounded-xl border border-dark-700 bg-dark-900 py-2.5 px-4 text-sm text-slate-100 placeholder-slate-500 focus:border-primary-500 focus:outline-none"
             />
           </div>
 
-          {/* Stacks / Skills tags */}
+          {/* Core Skills */}
           <div>
             <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
               Core Skills & Technologies (comma separated)
@@ -133,13 +134,44 @@ const CreateTeamPage: React.FC = () => {
             </p>
           </div>
 
+          {/* Visibility */}
+          <div>
+            <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
+              Privacy Settings
+            </label>
+            <div className="grid grid-cols-2 gap-4">
+              <button
+                type="button"
+                onClick={() => setVisibility('public')}
+                className={`flex items-center justify-center gap-2 rounded-xl py-3 border text-sm font-semibold transition ${
+                  visibility === 'public'
+                    ? 'border-primary-500 bg-primary-500/10 text-primary-400'
+                    : 'border-dark-700 bg-dark-900 text-slate-400 hover:bg-dark-800'
+                }`}
+              >
+                <Eye className="h-4 w-4" /> Public Profile
+              </button>
+              <button
+                type="button"
+                onClick={() => setVisibility('private')}
+                className={`flex items-center justify-center gap-2 rounded-xl py-3 border text-sm font-semibold transition ${
+                  visibility === 'private'
+                    ? 'border-primary-500 bg-primary-500/10 text-primary-400'
+                    : 'border-dark-700 bg-dark-900 text-slate-400 hover:bg-dark-800'
+                }`}
+              >
+                <EyeOff className="h-4 w-4" /> Private (Hidden)
+              </button>
+            </div>
+          </div>
+
           {/* Submit */}
           <button
             type="submit"
             className="w-full rounded-xl bg-primary-600 py-4 text-sm font-semibold text-white hover:bg-primary-700 transition disabled:opacity-50"
             disabled={isLoading}
           >
-            {isLoading ? 'Assembling Squad...' : 'Initialize Team'}
+            {isLoading ? 'Initializing Team...' : 'Initialize Team'}
           </button>
         </form>
       </div>

@@ -209,7 +209,7 @@ const CreateProjectPage: React.FC = () => {
             {/* Team Size */}
             <div>
               <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
-                Squad Size Required
+                Team Size Required
               </label>
               <div className="relative">
                 <Users className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-500" />

@@ -128,7 +128,7 @@ const CompanyProjectsPage: React.FC = () => {
                       </div>
                       <div className="flex items-center gap-1">
                         <Users className="h-3.5 w-3.5" />
-                        <span>Squad: {project.teamSizeRequired}</span>
+                        <span>Team Size: {project.teamSizeRequired}</span>
                       </div>
                     </div>
                   </div>
